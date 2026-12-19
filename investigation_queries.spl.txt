@@ -1,0 +1,29 @@
+
+# 1. Identify failed login attempts
+index=* "FAILED_LOGIN"
+| stats count by user
+
+# 2. Identify the source IP address
+index=* "FAILED_LOGIN"
+| stats count by src_ip
+
+# 3. Identify successful login attempts
+index=* "SUCCESS_LOGIN"
+| table _time user src_ip
+
+# 4. Build the authentication timeline
+index=*
+| sort 0 _time
+| table _time user src_ip
+
+# 5. Summarise failed login activity
+index=* "FAILED_LOGIN"
+| stats count earliest(_time) as first_attempt latest(_time) as last_attempt by user src_ip
+| eval duration_seconds=last_attempt-first_attempt
+
+# 6. Calculate intervals between failed attempts
+index=* "FAILED_LOGIN"
+| sort 0 _time
+| streamstats current=f last(_time) as previous_attempt
+| eval interval_seconds=_time-previous_attempt
+| table _time user src_ip interval_seconds
